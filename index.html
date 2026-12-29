@@ -4,117 +4,36 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
 
-  <!-- ① Muat konfigurasi -->
-  <script src="./config.js"></script>
+  <!-- ===== PWA: manifest statis ===== -->
+  <link rel="manifest" href="./manifest.json" />
 
-  <!-- ② Auto-generate head dari config.js -->
-  <script>
-    (function () {
-      var c = window.APP_CONFIG || {};
+  <!-- ===== Fallback minimal (diperbarui dinamis dari manifest setelah fetch) ===== -->
+  <meta name="theme-color" content="#eeeeee" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
 
-      // Title
-      document.title = c.appName || 'Aplikasi';
-
-      // Meta tags
-      [
-        ['theme-color',       c.themeColor || '#eeeeee'],
-        ['application-name',  c.shortName || 'App'],
-        ['description',       c.description || ''],
-        ['apple-mobile-web-app-capable', 'yes'],
-        ['apple-mobile-web-app-status-bar-style', 'default'],
-        ['apple-mobile-web-app-title', c.shortName || 'App'],
-        ['mobile-web-app-capable', 'yes']
-      ].forEach(function (m) {
-        var el = document.createElement('meta');
-        el.name = m[0]; el.content = m[1];
-        document.head.appendChild(el);
-      });
-
-      // Favicon & Apple Touch Icon
-      if (c.logoUrl) {
-        var fav = document.createElement('link');
-        fav.rel = 'icon'; fav.href = c.logoUrl;
-        document.head.appendChild(fav);
-
-        var apple = document.createElement('link');
-        apple.rel = 'apple-touch-icon'; apple.href = c.logoUrl;
-        document.head.appendChild(apple);
-      }
-
-      // Manifest via Blob URL — auto-generated dari config
-      try {
-        var manifest = {
-          name: c.appName || 'Aplikasi',
-          short_name: c.shortName || 'App',
-          description: c.description || '',
-          start_url: './',
-          scope: './',
-          display: 'standalone',
-          display_override: ['standalone', 'minimal-ui'],
-          orientation: 'portrait',
-          background_color: c.backgroundColor || '#eeeeee',
-          theme_color: c.themeColor || '#eeeeee',
-          lang: 'id',
-          dir: 'ltr',
-          icons: [
-            {
-              src: c.icon192 || c.logoUrl || '',
-              sizes: '192x192', type: 'image/png', purpose: 'any maskable'
-            },
-            {
-              src: c.icon512 || c.logoUrl || '',
-              sizes: '512x512', type: 'image/png', purpose: 'any maskable'
-            }
-          ]
-        };
-        var blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-        var mlink = document.createElement('link');
-        mlink.rel = 'manifest';
-        mlink.href = URL.createObjectURL(blob);
-        document.head.appendChild(mlink);
-      } catch (e) {
-        console.warn('Manifest blob gagal:', e);
-      }
-
-      // Set CSS vars untuk background loader (sebelum body render)
-      if (c.backgroundColor) {
-        document.documentElement.style.setProperty('--app-bg', c.backgroundColor);
-      }
-    })();
-  </script>
+  <title>Memuat...</title>
 
   <style>
-    :root {
-      --app-bg: #eeeeee;
-      --app-accent: #4f46e5;
-    }
+    :root { --app-bg: #eeeeee; --app-accent: #4f46e5; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      background-color: var(--app-bg);
-      overflow: hidden;
+      background-color: var(--app-bg); overflow: hidden;
       font-family: system-ui, -apple-system, sans-serif;
     }
-    .iframe-container {
-      width: 100%; height: 100dvh;
-      overflow: hidden; position: relative;
-    }
-    iframe {
-      display: block; width: 100%; height: 100%; border: none;
-    }
+    .iframe-container { width: 100%; height: 100dvh; overflow: hidden; position: relative; }
+    iframe { display: block; width: 100%; height: 100%; border: none; }
     #loader {
       position: absolute; inset: 0;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      background-color: var(--app-bg);
-      z-index: 10; transition: opacity 0.3s ease;
+      background-color: var(--app-bg); z-index: 10;
+      transition: opacity 0.3s ease;
     }
     .spinner {
-      width: 34px; height: 34px;
-      border: 4px solid #ccc;
-      border-top-color: var(--app-accent);
-      border-radius: 50%;
-      animation: spin 0.8s linear infinite;
-      margin-bottom: 10px;
+      width: 34px; height: 34px; border: 4px solid #ccc;
+      border-top-color: var(--app-accent); border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin-bottom: 10px;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
     #loader.hidden-loader { opacity: 0; pointer-events: none; }
@@ -141,20 +60,106 @@
 
   <script>
     (function () {
-      var c = window.APP_CONFIG || {};
+      // ============================================================
+      // 1. Baca manifest.json → isi meta tags + favicon + iframe src
+      // ============================================================
+      function applyManifest(m) {
+        var name       = m.name || 'Aplikasi';
+        var shortName  = m.short_name || name;
+        var desc       = m.description || '';
+        var themeColor = m.theme_color || '#eeeeee';
+        var bgColor    = m.background_color || '#eeeeee';
 
-      // Loader text
-      var lt = document.getElementById('loaderText');
-      if (lt) lt.textContent = 'Memuat ' + (c.appName || 'aplikasi') + '...';
+        // Ambil URL ikon dari manifest (192 untuk favicon, 512 untuk apple)
+        var icon192 = '';
+        var icon512 = '';
+        if (Array.isArray(m.icons)) {
+          m.icons.forEach(function (ic) {
+            if (ic.sizes && ic.sizes.indexOf('192') === 0) icon192 = ic.src || '';
+            if (ic.sizes && ic.sizes.indexOf('512') === 0) icon512 = ic.src || '';
+          });
+        }
+        if (!icon192 && m.icons && m.icons[0]) icon192 = m.icons[0].src || '';
+        if (!icon512 && m.icons && m.icons[m.icons.length - 1]) icon512 = m.icons[m.icons.length - 1].src || '';
 
-      // Set iframe src dari config
-      if (c.gasUrl) {
-        document.getElementById('app').src = c.gasUrl;
-      } else {
-        console.error('[config.js] gasUrl belum diisi!');
+        // Judul tab
+        document.title = name;
+
+        // Theme color
+        var themeMeta = document.querySelector('meta[name="theme-color"]');
+        if (themeMeta) themeMeta.setAttribute('content', themeColor);
+
+        // Apple title
+        var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (!appleTitle) {
+          appleTitle = document.createElement('meta');
+          appleTitle.name = 'apple-mobile-web-app-title';
+          document.head.appendChild(appleTitle);
+        }
+        appleTitle.setAttribute('content', shortName);
+
+        // Description
+        var descMeta = document.querySelector('meta[name="description"]');
+        if (!descMeta) {
+          descMeta = document.createElement('meta');
+          descMeta.name = 'description';
+          document.head.appendChild(descMeta);
+        }
+        descMeta.setAttribute('content', desc);
+
+        // Favicon (dari manifest, bukan file lokal)
+        if (icon192) {
+          var fav = document.querySelector('link[rel="icon"]');
+          if (!fav) {
+            fav = document.createElement('link');
+            fav.rel = 'icon';
+            document.head.appendChild(fav);
+          }
+          fav.href = icon192;
+        }
+
+        // Apple Touch Icon (dari manifest — dipakai iOS Home Screen)
+        if (icon512 || icon192) {
+          var apple = document.querySelector('link[rel="apple-touch-icon"]');
+          if (!apple) {
+            apple = document.createElement('link');
+            apple.rel = 'apple-touch-icon';
+            document.head.appendChild(apple);
+          }
+          apple.href = icon512 || icon192;
+        }
+
+        // CSS variable
+        document.documentElement.style.setProperty('--app-bg', bgColor);
+
+        // Loader text
+        var lt = document.getElementById('loaderText');
+        if (lt) lt.textContent = 'Memuat ' + name + '...';
+
+        // Set iframe src dari gas_url
+        if (m.gas_url) {
+          document.getElementById('app').src = m.gas_url;
+        } else {
+          console.error('[manifest.json] field "gas_url" wajib diisi!');
+          if (lt) lt.textContent = 'Konfigurasi tidak lengkap';
+        }
       }
 
-      // Register Service Worker
+      fetch('./manifest.json', { cache: 'no-cache' })
+        .then(function (r) {
+          if (!r.ok) throw new Error('HTTP ' + r.status);
+          return r.json();
+        })
+        .then(applyManifest)
+        .catch(function (err) {
+          console.error('Gagal memuat manifest.json:', err);
+          var lt = document.getElementById('loaderText');
+          if (lt) lt.textContent = 'Gagal memuat konfigurasi';
+        });
+
+      // ============================================================
+      // 2. Registrasi Service Worker
+      // ============================================================
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', function () {
           navigator.serviceWorker.register('./sw.js', { scope: './' })
