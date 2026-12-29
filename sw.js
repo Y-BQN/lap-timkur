@@ -1,12 +1,11 @@
 /* ============================================================
-   Service Worker generik untuk wrapper PWA GAS
-   Tidak perlu diubah per aplikasi.
+   Service Worker generik — JANGAN diedit per aplikasi
    ============================================================ */
 const CACHE_NAME = 'gas-pwa-wrapper-v1';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './config.js',
+  './manifest.json',
   './sw.js'
 ];
 
@@ -34,7 +33,7 @@ self.addEventListener('activate', function (event) {
 self.addEventListener('fetch', function (event) {
   if (event.request.method !== 'GET') return;
 
-  // Navigation → network first, fallback halaman offline rapi
+  // Navigasi → network first, fallback halaman offline
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(function () {
@@ -61,12 +60,12 @@ self.addEventListener('fetch', function (event) {
     return;
   }
 
-  // Cross-origin (iframe GAS) → biarkan browser urus
+  // Cross-origin (iframe GAS + ikon Blogger) → biarkan browser urus
   var url;
   try { url = new URL(event.request.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return;
 
-  // Same-origin asset: network-first, fallback cache
+  // Same-origin asset → network first, fallback cache
   event.respondWith(
     fetch(event.request)
       .then(function (res) {
